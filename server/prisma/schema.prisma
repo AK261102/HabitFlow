@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String?
+  avatar        String?
+  
+  // Preferences as JSON
+  preferences   Json      @default("{}")
+  
+  // Stats
+  totalHabits   Int       @default(0)
+  totalPoints   Int       @default(0)
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  level         Int       @default(1)
+  
+  // Relations
+  habits        Habit[]
+  completions   Completion[]
+  achievements  Achievement[]
+  conversations Conversation[]
+  notifications Notification[]
+  
+  // Timestamps
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastActive    DateTime  @default(now())
+  
+  @@index([email])
+  @@index([createdAt])
+}
+
+model Habit {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name          String
+  description   String?
+  category      Category  @default(CUSTOM)
+  color         String    @default("#4CAF50")
+  icon          String    @default("📌")
+  
+  frequency     Json
+  targetValue   Int       @default(1)
+  targetUnit    String    @default("times")
+  reminderTime  DateTime?
+  
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  totalCompletions Int    @default(0)
+  lastCompleted DateTime?
+  
+  isActive      Boolean   @default(true)
+  isArchived    Boolean   @default(false)
+  
+  completions   Completion[]
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([userId, isActive])
+  @@index([userId, category])
+}
+
+model Completion {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habitId       String
+  habit         Habit     @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  
+  date          DateTime  @db.Date
+  value         Float     @default(1)
+  notes         String?
+  mood          Mood?
+  
+  createdAt     DateTime  @default(now())
+  
+  @@unique([habitId, date])
+  @@index([userId, date])
+  @@index([habitId, date])
+}
+
+model Achievement {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type          String
+  name          String
+  description   String
+  icon          String
+  points        Int       @default(10)
+  
+  earnedAt      DateTime  @default(now())
+  
+  @@index([userId, type])
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  messages      Json
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([userId, updatedAt])
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type          String
+  title         String
+  message       String
+  read          Boolean   @default(false)
+  
+  createdAt     DateTime  @default(now())
+  
+  @@index([userId, read])
+}
+
+enum Category {
+  HEALTH
+  FITNESS
+  PRODUCTIVITY
+  LEARNING
+  MINDFULNESS
+  CREATIVITY
+  SOCIAL
+  FINANCE
+  CUSTOM
+}
+
+enum Mood {
+  GREAT
+  GOOD
+  NEUTRAL
+  BAD
+  TERRIBLE
+}
